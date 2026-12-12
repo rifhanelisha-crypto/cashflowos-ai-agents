@@ -402,3 +402,5 @@ code {
   .admin-form { grid-template-columns: 1fr; }
   .admin-actions .btnrow { justify-content: flex-start; }
 }
+
+.admin-users td { vertical-align: top; }
