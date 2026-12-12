@@ -11,7 +11,9 @@ export default function MoreSheet({
   tabs,
   open,
   onClose,
+  who,
 }: {
+  who?: string
   tabs: MoreTab[]
   open: boolean
   onClose: () => void
@@ -42,6 +44,12 @@ export default function MoreSheet({
             </Link>
           ))}
         </div>
+        {who && (
+          <form action="/api/logout" method="post" className="ms-who">
+            <span>{who}</span>
+            <button className="btn ghost sm" type="submit">Log out</button>
+          </form>
+        )}
         <button type="button" className="ms-close" onClick={onClose}>Close</button>
       </div>
     </div>

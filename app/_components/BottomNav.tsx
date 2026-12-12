@@ -22,16 +22,22 @@ const MORE: MoreTab[] = [
   { href: '/tasks', label: 'Tasks', ico: '✅' },
   { href: '/employees', label: 'AI Employees', ico: '🤖' },
   { href: '/vault', label: 'Vault', ico: '🗄️' },
+  { href: '/admin', label: 'Admin', ico: '🔑' },
 ]
 
-export default function BottomNav() {
+export default function BottomNav({ allowed, who }: { allowed?: string[]; who?: string }) {
+  const ok = (t: { href: string }) => !allowed || allowed.includes(t.href)
+  // Fill the bar with the person's first 4 tabs; everything else goes in More.
+  const all = [...PRIMARY, ...MORE].filter(ok)
+  const primary = all.slice(0, 4)
+  const more = all.slice(4)
   const path = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
-  const moreActive = MORE.some(t => t.href === path)
+  const moreActive = more.some(t => t.href === path)
   return (
     <>
       <nav className="bottomnav">
-        {PRIMARY.map(t => (
+        {primary.map(t => (
           <Link
             key={t.href}
             href={t.href}
@@ -53,7 +59,7 @@ export default function BottomNav() {
           More
         </button>
       </nav>
-      <MoreSheet tabs={MORE} open={moreOpen} onClose={() => setMoreOpen(false)} />
+      <MoreSheet tabs={more} who={who} open={moreOpen} onClose={() => setMoreOpen(false)} />
     </>
   )
 }

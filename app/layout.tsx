@@ -4,6 +4,10 @@ import Nav from './_components/Nav'
 import BottomNav from './_components/BottomNav'
 import ConnStatus from './_components/ConnStatus'
 import { getPendingCount } from '@/lib/records'
+import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { getCurrentUser } from '@/lib/auth'
+import { ROLE_LABEL, ROLE_TABS, canSee, firstTab } from '@/lib/roles'
 
 export const metadata: Metadata = {
   title: 'Elisha',
@@ -21,7 +25,31 @@ export const viewport: Viewport = {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const pending = await getPendingCount()
+  // proxy.ts stamps the path on every app page. Pages it skips (login, invite
+  // links) have no stamp and get a bare screen with no sidebar.
+  const path = (await headers()).get('x-pathname')
+  if (!path) {
+    return (
+      <html lang="en"><body>{children}</body></html>
+    )
+  }
+
+  const user = await getCurrentUser()
+  // Cookie was fine but the account is gone / turned off → back to login.
+  if (!user) redirect('/login')
+
+  // Staff and Viewers have no Dashboard: send them to their first tab.
+  if (path === '/' && !canSee(user.role, '/')) redirect(firstTab(user.role))
+  const allowed = ROLE_TABS[user.role]
+  const pending = allowed.includes('/approvals') ? await getPendingCount() : 0
+
+  const body = canSee(user.role, path) ? children : (
+    <div className="empty" style={{ marginTop: 40 }}>
+      🔒 Your role (<b>{ROLE_LABEL[user.role]}</b>) doesn&apos;t include this page.<br />
+      Ask the owner if you need access.
+    </div>
+  )
+
   return (
     <html lang="en">
       <body>
@@ -29,13 +57,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* Desktop sidebar — hidden on phones (BottomNav takes over ≤768px). */}
           <aside className="side">
             <div className="brand"><img className="logo" src="/icons/logo.svg" alt="" /> Elisha</div>
-            <Nav pendingCount={pending} />
-            <p className="hint">One <code>records</code> table behind every tab. Your robots live in <code>agents/</code>.</p>
+            <Nav pendingCount={pending} allowed={allowed} />
+            <div className="whoami">
+              <p className="who-name">{user.name}</p>
+              <p className="who-role">{ROLE_LABEL[user.role]}{user.email ? ` · ${user.email}` : ''}</p>
+              <form action="/api/logout" method="post"><button className="btn ghost sm" type="submit">Log out</button></form>
+            </div>
           </aside>
-          <main className="main"><ConnStatus />{children}</main>
+          <main className="main"><ConnStatus />{body}</main>
         </div>
         {/* Phone bottom bar — hidden on desktop. */}
-        <BottomNav />
+        <BottomNav allowed={allowed} who={`${user.name} · ${ROLE_LABEL[user.role]}`} />
       </body>
     </html>
   )
