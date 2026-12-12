@@ -410,3 +410,58 @@ code {
 .inv-bar { height: 4px; background: var(--paper-2); border-radius: 99px; margin-top: 6px; max-width: 260px; overflow: hidden; }
 .inv-bar span { display: block; height: 100%; background: var(--clay); border-radius: 99px; }
 .tbl td.neg { color: #8A3E2D; }
+
+/* ===================== MOTION (subtle, quick) ===================== */
+@keyframes el-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes el-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes el-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Whole app: each page eases in when you switch tabs. */
+.main > * { animation: el-fade-up .35s cubic-bezier(.2,.7,.2,1) backwards; }
+.main > *:nth-child(2) { animation-delay: .03s; }
+.main > *:nth-child(3) { animation-delay: .06s; }
+.main > *:nth-child(4) { animation-delay: .09s; }
+.main > *:nth-child(n+5) { animation-delay: .12s; }
+
+/* Cards: arrive one after another. */
+.grid > *, .dash-split > * { animation: el-fade-up .4s cubic-bezier(.2,.7,.2,1) backwards; }
+.grid > *:nth-child(1) { animation-delay: .05s; }
+.grid > *:nth-child(2) { animation-delay: .10s; }
+.grid > *:nth-child(3) { animation-delay: .15s; }
+.grid > *:nth-child(4) { animation-delay: .20s; }
+.grid > *:nth-child(5) { animation-delay: .25s; }
+.dash-split > *:nth-child(2) { animation-delay: .12s; }
+
+/* Bars grow from the left: funnel stages, who-owes-me, inventory. */
+.fstage { transform-origin: left center; animation: el-grow-x .5s cubic-bezier(.2,.7,.2,1) backwards; }
+.funnel-stack > *:nth-child(1) { animation-delay: .10s; }
+.funnel-stack > *:nth-child(3) { animation-delay: .16s; }
+.funnel-stack > *:nth-child(5) { animation-delay: .22s; }
+.funnel-stack > *:nth-child(7) { animation-delay: .28s; }
+.funnel-stack > *:nth-child(9) { animation-delay: .34s; }
+.fconv { animation: el-fade .3s ease backwards .35s; }
+.owe-fill, .inv-bar span { transform-origin: left center; animation: el-grow-x .6s cubic-bezier(.2,.7,.2,1) backwards .2s; }
+
+/* Table rows fade in, staggered for the first dozen. */
+.tbl tbody tr { animation: el-fade .3s ease backwards; }
+.tbl tbody tr:nth-child(1) { animation-delay: .08s; } .tbl tbody tr:nth-child(2) { animation-delay: .11s; }
+.tbl tbody tr:nth-child(3) { animation-delay: .14s; } .tbl tbody tr:nth-child(4) { animation-delay: .17s; }
+.tbl tbody tr:nth-child(5) { animation-delay: .20s; } .tbl tbody tr:nth-child(6) { animation-delay: .23s; }
+.tbl tbody tr:nth-child(7) { animation-delay: .26s; } .tbl tbody tr:nth-child(8) { animation-delay: .29s; }
+.tbl tbody tr:nth-child(9) { animation-delay: .32s; } .tbl tbody tr:nth-child(10) { animation-delay: .35s; }
+.tbl tbody tr:nth-child(n+11) { animation-delay: .38s; }
+.tbl tbody tr { transition: background-color .15s ease; }
+.tbl tbody tr:hover { background: rgba(217,119,87,.05); }
+
+/* Soft feedback on buttons and sidebar links. */
+.btn { transition: background-color .15s ease, transform .12s ease, box-shadow .15s ease; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(184,92,62,.18); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(.98); box-shadow: none; }
+.nav a { transition: background-color .15s ease, color .15s ease, padding-left .15s ease; }
+.nav a:hover:not(.active) { padding-left: 16px; }
+.login-card { animation: el-fade-up .45s cubic-bezier(.2,.7,.2,1) backwards; }
+
+/* Respect "reduce motion" on phones and computers. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

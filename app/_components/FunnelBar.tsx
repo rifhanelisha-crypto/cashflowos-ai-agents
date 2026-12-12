@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import type { Funnel } from '@/lib/records'
+import CountUp from './CountUp'
 
 // The whole-business river on the Dashboard: Views → Leads → Appointments →
 // Closed → Nurture, drawn as a tapering funnel. Each stage shows its count, and
@@ -28,7 +29,7 @@ export default function FunnelBar({ funnel }: { funnel: Funnel }) {
         {STAGES.map((s, i) => (
           <Fragment key={s.cls}>
             <div className={`fstage ${s.cls}`} style={{ width: `${WIDTHS[i]}%` }}>
-              <span className="fnum">{values[i].toLocaleString('en-MY')}</span>
+              <span className="fnum"><CountUp value={values[i].toLocaleString('en-MY')} /></span>
               <span className="flabel">{s.label}</span>
               <span className="fhint">{s.hint}</span>
             </div>

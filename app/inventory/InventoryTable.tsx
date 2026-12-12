@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import CountUp from '@/app/_components/CountUp'
 
 export type ItemRow = { code: string; name: string; batches: number; physical: number; onOrder: number; available: number }
 
@@ -27,7 +28,7 @@ export default function InventoryTable({ items }: { items: ItemRow[] }) {
                 <div className="inv-bar"><span style={{ width: `${Math.max(2, (i.physical / max) * 100)}%` }} /></div>
               </td>
               <td data-label="Batches">{i.batches}</td>
-              <td data-label="Physical"><b>{qty(i.physical)}</b></td>
+              <td data-label="Physical"><b><CountUp value={qty(i.physical)} /></b></td>
               <td data-label="On order">{i.onOrder ? qty(i.onOrder) : '—'}</td>
               <td data-label="Total available" className={i.available < 0 ? 'neg' : ''}>{qty(i.available)}</td>
             </tr>

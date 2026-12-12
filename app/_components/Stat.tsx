@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import CountUp from './CountUp'
 
 // A single label + value card (the money row + counts). `tone` picks the accent
 // colour + icon chip; `sub` is a small context line under the number. Set `yes`
@@ -27,7 +28,7 @@ export default function Stat({
         <p className="l">{label}</p>
         {icon && <span className="ico" aria-hidden="true">{icon}</span>}
       </div>
-      <p className="v">{value}</p>
+      <p className="v"><CountUp value={value} /></p>
       {sub && <p className="s">{sub}</p>}
     </div>
   )
