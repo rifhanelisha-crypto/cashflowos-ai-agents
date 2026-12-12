@@ -404,3 +404,9 @@ code {
 }
 
 .admin-users td { vertical-align: top; }
+
+/* ===================== INVENTORY ===================== */
+.inv-search { max-width: 360px; margin: 0 0 14px; padding: 10px 12px; font-size: 14px; }
+.inv-bar { height: 4px; background: var(--paper-2); border-radius: 99px; margin-top: 6px; max-width: 260px; overflow: hidden; }
+.inv-bar span { display: block; height: 100%; background: var(--clay); border-radius: 99px; }
+.tbl td.neg { color: #8A3E2D; }
