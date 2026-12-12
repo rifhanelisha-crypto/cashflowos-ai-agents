@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import Mascot from '@/app/_components/Mascot'
 
 // The lock screen. Staff log in with email + password; the Owner can also use
 // the passcode (owner key). Excluded from the login gate in proxy.ts.
@@ -41,6 +42,8 @@ export default function Login() {
 
   return (
     <div className="login-wrap">
+      <div className="login-stack">
+      <Mascot mood={error ? 'worried' : 'wave'} size={104} say={error ? 'Hmm, that didn\'t work…' : 'Hi! Welcome back 👋'} />
       <form className="login-card" onSubmit={submit}>
         <div className="brand" style={{ marginBottom: 8 }}>
           <img className="logo" src="/icons/logo.svg" alt="" /> Elisha
@@ -71,6 +74,7 @@ export default function Login() {
           {mode === 'email' ? 'Owner? Use the passcode instead' : '← Log in with email instead'}
         </button>
       </form>
+      </div>
     </div>
   )
 }

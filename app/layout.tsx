@@ -7,6 +7,7 @@ import { getPendingCount } from '@/lib/records'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth'
+import Mascot from './_components/Mascot'
 import { ROLE_LABEL, ROLE_TABS, canSee, firstTab } from '@/lib/roles'
 
 export const metadata: Metadata = {
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   const body = canSee(user.role, path) ? children : (
     <div className="empty" style={{ marginTop: 40 }}>
+      <Mascot mood="worried" size={84} />
       🔒 Your role (<b>{ROLE_LABEL[user.role]}</b>) doesn&apos;t include this page.<br />
       Ask the owner if you need access.
     </div>
@@ -58,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <aside className="side">
             <div className="brand"><img className="logo" src="/icons/logo.svg" alt="" /> Elisha</div>
             <Nav pendingCount={pending} allowed={allowed} />
+            <div className="side-mascot"><Mascot mood="happy" size={58} /></div>
             <div className="whoami">
               <p className="who-name">{user.name}</p>
               <p className="who-role">{ROLE_LABEL[user.role]}{user.email ? ` · ${user.email}` : ''}</p>

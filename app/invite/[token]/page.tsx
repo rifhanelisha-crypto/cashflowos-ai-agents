@@ -2,6 +2,7 @@ import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { sha256 } from '@/lib/auth'
 import { ROLE_LABEL, type Role } from '@/lib/roles'
 import SetPasswordForm from './SetPasswordForm'
+import Mascot from '@/app/_components/Mascot'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,6 +23,8 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
 
   return (
     <div className="login-wrap">
+      <div className="login-stack">
+      <Mascot mood={user ? 'celebrate' : 'worried'} size={104} say={user ? 'Yay, a new teammate! 🎉' : 'Uh-oh, this link is broken'} />
       <div className="login-card">
         <div className="brand" style={{ marginBottom: 8 }}>
           <img className="logo" src="/icons/logo.svg" alt="" /> Elisha
@@ -45,6 +48,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
             </p>
           </>
         )}
+      </div>
       </div>
     </div>
   )

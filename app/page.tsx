@@ -3,6 +3,7 @@ import { getRecords, getFunnel, rm, type Rec } from '@/lib/records'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import FunnelBar from '@/app/_components/FunnelBar'
 import Stat from '@/app/_components/Stat'
+import Mascot, { type Mood } from '@/app/_components/Mascot'
 
 export const dynamic = 'force-dynamic'
 
@@ -69,6 +70,15 @@ export default async function Dashboard() {
     waiting ? `${waiting} waiting on your YES` : 'no approvals waiting',
   ]
 
+  // Eli's mood follows the business.
+  const [mood, say]: [Mood, string] =
+    rows.length === 0 ? ['sleepy', 'Nothing here yet… feed me some invoices! 😴']
+    : overdue.length ? ['worried', `Eep! ${overdue.length} invoice${overdue.length > 1 ? 's are' : ' is'} late. Let's chase them!`]
+    : waiting ? ['happy', `${waiting} thing${waiting > 1 ? 's need' : ' needs'} your YES 🙋`]
+    : cashIn > 0 && net > 0 ? ['celebrate', `Woohoo! You're up ${rm(net)}! 🎉`]
+    : cashIn === 0 ? ['happy', 'Add your sales and I\'ll show your profit ✨']
+    : ['happy', 'All calm today ✨']
+
   return (
     <div className="dash">
       {/* Hero — greeting + the one-line story of the business */}
@@ -80,6 +90,7 @@ export default async function Dashboard() {
             You&apos;re <b>{summary[0]}</b> · {summary[1]} · {summary[2]}.
           </p>
         </div>
+        <Mascot mood={mood} say={say} size={92} />
         {waiting > 0 && (
           <Link href="/approvals" className="hero-cta">
             Review {waiting} approval{waiting > 1 ? 's' : ''} →

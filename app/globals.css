@@ -411,55 +411,148 @@ code {
 .inv-bar span { display: block; height: 100%; background: var(--clay); border-radius: 99px; }
 .tbl td.neg { color: #8A3E2D; }
 
-/* ===================== MOTION (subtle, quick) ===================== */
-@keyframes el-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* ===================== CARTOON MOTION (bouncy) ===================== */
+/* Springy easing: overshoots a little, then settles — the "cartoon" feel. */
+:root { --spring: cubic-bezier(.34, 1.56, .64, 1); --spring-soft: cubic-bezier(.22, 1.3, .5, 1); }
+
+@keyframes el-pop { 0% { opacity: 0; transform: translateY(22px) scale(.94); } 60% { opacity: 1; transform: translateY(-5px) scale(1.02); } 100% { opacity: 1; transform: none; } }
+@keyframes el-pop-card { 0% { opacity: 0; transform: scale(.55) rotate(-3deg); } 55% { opacity: 1; transform: scale(1.08) rotate(1.5deg); } 75% { transform: scale(.97) rotate(-.5deg); } 100% { opacity: 1; transform: none; } }
+@keyframes el-grow-x { 0% { transform: scaleX(0); } 60% { transform: scaleX(1.06); } 80% { transform: scaleX(.98); } 100% { transform: scaleX(1); } }
+@keyframes el-slide-row { 0% { opacity: 0; transform: translateX(-18px); } 60% { opacity: 1; transform: translateX(4px); } 100% { opacity: 1; transform: none; } }
+@keyframes el-jump { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-7px) scale(1.06, .95); } 55% { transform: translateY(0) scale(.96, 1.05); } 75% { transform: translateY(-2px); } }
+@keyframes el-wiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg) scale(1.15); } 40% { transform: rotate(12deg) scale(1.15); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
+@keyframes el-drop { 0% { opacity: 0; transform: translateY(-40px) scale(.9); } 55% { opacity: 1; transform: translateY(6px) scale(1.02, .97); } 75% { transform: translateY(-3px); } 100% { opacity: 1; transform: none; } }
 @keyframes el-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes el-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-/* Whole app: each page eases in when you switch tabs. */
-.main > * { animation: el-fade-up .35s cubic-bezier(.2,.7,.2,1) backwards; }
-.main > *:nth-child(2) { animation-delay: .03s; }
-.main > *:nth-child(3) { animation-delay: .06s; }
-.main > *:nth-child(4) { animation-delay: .09s; }
-.main > *:nth-child(n+5) { animation-delay: .12s; }
+/* Whole app: each page pops in when you switch tabs. */
+.main > * { animation: el-pop .55s var(--spring-soft) backwards; }
+.main > *:nth-child(2) { animation-delay: .04s; }
+.main > *:nth-child(3) { animation-delay: .08s; }
+.main > *:nth-child(n+4) { animation-delay: .12s; }
 
-/* Cards: arrive one after another. */
-.grid > *, .dash-split > * { animation: el-fade-up .4s cubic-bezier(.2,.7,.2,1) backwards; }
-.grid > *:nth-child(1) { animation-delay: .05s; }
-.grid > *:nth-child(2) { animation-delay: .10s; }
-.grid > *:nth-child(3) { animation-delay: .15s; }
-.grid > *:nth-child(4) { animation-delay: .20s; }
-.grid > *:nth-child(5) { animation-delay: .25s; }
-.dash-split > *:nth-child(2) { animation-delay: .12s; }
+/* Cards: pop in one after another with a springy overshoot. */
+.grid > *, .dash-split > * { animation: el-pop-card .65s var(--spring-soft) backwards; }
+.grid > *:nth-child(1) { animation-delay: .06s; }
+.grid > *:nth-child(2) { animation-delay: .13s; }
+.grid > *:nth-child(3) { animation-delay: .20s; }
+.grid > *:nth-child(4) { animation-delay: .27s; }
+.grid > *:nth-child(5) { animation-delay: .34s; }
+.dash-split > *:nth-child(2) { animation-delay: .16s; }
 
-/* Bars grow from the left: funnel stages, who-owes-me, inventory. */
-.fstage { transform-origin: left center; animation: el-grow-x .5s cubic-bezier(.2,.7,.2,1) backwards; }
-.funnel-stack > *:nth-child(1) { animation-delay: .10s; }
-.funnel-stack > *:nth-child(3) { animation-delay: .16s; }
-.funnel-stack > *:nth-child(5) { animation-delay: .22s; }
-.funnel-stack > *:nth-child(7) { animation-delay: .28s; }
-.funnel-stack > *:nth-child(9) { animation-delay: .34s; }
-.fconv { animation: el-fade .3s ease backwards .35s; }
-.owe-fill, .inv-bar span { transform-origin: left center; animation: el-grow-x .6s cubic-bezier(.2,.7,.2,1) backwards .2s; }
+/* Numbers do a happy little jump once they finish counting. */
+.stat .v, .fstage .fnum { display: inline-block; animation: el-jump .55s ease-out .85s backwards; }
 
-/* Table rows fade in, staggered for the first dozen. */
-.tbl tbody tr { animation: el-fade .3s ease backwards; }
-.tbl tbody tr:nth-child(1) { animation-delay: .08s; } .tbl tbody tr:nth-child(2) { animation-delay: .11s; }
-.tbl tbody tr:nth-child(3) { animation-delay: .14s; } .tbl tbody tr:nth-child(4) { animation-delay: .17s; }
-.tbl tbody tr:nth-child(5) { animation-delay: .20s; } .tbl tbody tr:nth-child(6) { animation-delay: .23s; }
-.tbl tbody tr:nth-child(7) { animation-delay: .26s; } .tbl tbody tr:nth-child(8) { animation-delay: .29s; }
-.tbl tbody tr:nth-child(9) { animation-delay: .32s; } .tbl tbody tr:nth-child(10) { animation-delay: .35s; }
-.tbl tbody tr:nth-child(n+11) { animation-delay: .38s; }
-.tbl tbody tr { transition: background-color .15s ease; }
-.tbl tbody tr:hover { background: rgba(217,119,87,.05); }
+/* Card hover: lift with bounce, icon wiggles. */
+.stat { transition: transform .35s var(--spring), box-shadow .25s ease; }
+.stat:hover { transform: translateY(-4px) rotate(-.6deg); }
+.stat:hover .ico { animation: el-wiggle .6s ease; }
 
-/* Soft feedback on buttons and sidebar links. */
-.btn { transition: background-color .15s ease, transform .12s ease, box-shadow .15s ease; }
-.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(184,92,62,.18); }
-.btn:active:not(:disabled) { transform: translateY(0) scale(.98); box-shadow: none; }
-.nav a { transition: background-color .15s ease, color .15s ease, padding-left .15s ease; }
-.nav a:hover:not(.active) { padding-left: 16px; }
-.login-card { animation: el-fade-up .45s cubic-bezier(.2,.7,.2,1) backwards; }
+/* Bars stretch out like rubber bands. */
+.fstage { transform-origin: left center; animation: el-grow-x .7s var(--spring-soft) backwards; transition: transform .3s var(--spring); }
+.funnel-stack > *:nth-child(1) { animation-delay: .12s; }
+.funnel-stack > *:nth-child(3) { animation-delay: .20s; }
+.funnel-stack > *:nth-child(5) { animation-delay: .28s; }
+.funnel-stack > *:nth-child(7) { animation-delay: .36s; }
+.funnel-stack > *:nth-child(9) { animation-delay: .44s; }
+.fstage:hover { transform: scale(1.035) rotate(-.4deg); }
+.fconv { animation: el-pop .4s var(--spring) .45s backwards; }
+.owe-fill, .inv-bar span { transform-origin: left center; animation: el-grow-x .8s var(--spring-soft) .25s backwards; }
+
+/* Table rows slide in from the left with a bounce. */
+.tbl tbody tr { animation: el-slide-row .45s var(--spring-soft) backwards; transition: background-color .15s ease; }
+.tbl tbody tr:nth-child(1) { animation-delay: .08s; } .tbl tbody tr:nth-child(2) { animation-delay: .12s; }
+.tbl tbody tr:nth-child(3) { animation-delay: .16s; } .tbl tbody tr:nth-child(4) { animation-delay: .20s; }
+.tbl tbody tr:nth-child(5) { animation-delay: .24s; } .tbl tbody tr:nth-child(6) { animation-delay: .28s; }
+.tbl tbody tr:nth-child(7) { animation-delay: .32s; } .tbl tbody tr:nth-child(8) { animation-delay: .36s; }
+.tbl tbody tr:nth-child(9) { animation-delay: .40s; } .tbl tbody tr:nth-child(10) { animation-delay: .44s; }
+.tbl tbody tr:nth-child(n+11) { animation-delay: .48s; }
+.tbl tbody tr:hover { background: rgba(217,119,87,.06); }
+
+/* Buttons: springy lift, squish when pressed. */
+.btn, .hero-cta { transition: background-color .15s ease, transform .3s var(--spring), box-shadow .2s ease; }
+.btn:hover:not(:disabled), .hero-cta:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 6px 14px rgba(184,92,62,.22); }
+.btn:active:not(:disabled), .hero-cta:active { transform: scale(.92, 1.06); box-shadow: none; transition-duration: .08s; }
+
+/* Sidebar links bounce to the right. */
+.nav a { transition: background-color .15s ease, color .15s ease, transform .3s var(--spring); }
+.nav a:hover:not(.active) { transform: translateX(5px); }
+
+/* Login card drops in from above. */
+.login-card { animation: el-drop .7s var(--spring-soft) .1s backwards; }
+
+/* ===================== ELI THE MASCOT ===================== */
+@keyframes m-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes m-shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.82); opacity: .7; } }
+@keyframes m-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes m-look { 0%, 40%, 100% { transform: translateX(0); } 50%, 70% { transform: translateX(-2.5px); } 80%, 90% { transform: translateX(2.5px); } }
+@keyframes m-sway { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+@keyframes m-wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-35deg); } 50% { transform: rotate(-10deg); } 75% { transform: rotate(-35deg); } }
+@keyframes m-arms-up { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-40deg); } }
+@keyframes m-arms-up-r { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(40deg); } }
+@keyframes m-jump { 0%, 100% { transform: translateY(0) scale(1); } 15% { transform: translateY(2px) scale(1.06, .92); } 45% { transform: translateY(-14px) scale(.96, 1.05); } 70% { transform: translateY(0) scale(1.04, .96); } }
+@keyframes m-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-2px) rotate(-1.5deg); } 40% { transform: translateX(2px) rotate(1.5deg); } 60% { transform: translateX(-1.5px); } 80% { transform: translateX(1.5px); } }
+@keyframes m-sweat { 0% { opacity: 0; transform: translateY(-4px); } 20% { opacity: 1; } 80% { opacity: 1; transform: translateY(10px); } 100% { opacity: 0; transform: translateY(14px); } }
+@keyframes m-zzz { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -10px); } }
+@keyframes m-confetti { 0% { opacity: 0; transform: translateY(10px) rotate(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) rotate(200deg); } }
+@keyframes m-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03, .97); } }
+@keyframes m-boing { 0% { transform: scale(1); } 20% { transform: scale(1.15, .85); } 40% { transform: scale(.88, 1.12) translateY(-10px); } 60% { transform: scale(1.06, .95); } 80% { transform: scale(.98, 1.02); } 100% { transform: scale(1); } }
+@keyframes m-say { 0% { opacity: 0; transform: scale(.4) translateY(8px); } 60% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: none; } }
+@keyframes m-enter { 0% { opacity: 0; transform: translateY(30px) scale(.6); } 60% { opacity: 1; transform: translateY(-6px) scale(1.06); } 100% { opacity: 1; transform: none; } }
+
+.mascot-wrap { display: inline-flex; align-items: center; gap: 12px; }
+.mascot { padding: 0; border: none; background: none; cursor: pointer; flex-shrink: 0; animation: m-enter .7s var(--spring-soft) .2s backwards; -webkit-tap-highlight-color: transparent; }
+.mascot svg { overflow: visible; display: block; }
+.mascot svg * { transform-box: fill-box; }
+.mascot .m-body { transform-origin: 50% 100%; animation: m-bob 2.6s ease-in-out infinite; }
+.mascot .m-shadow { transform-origin: center; animation: m-shadow 2.6s ease-in-out infinite; }
+.mascot .m-eyes { transform-origin: center; animation: m-blink 4.2s infinite; }
+.mascot .m-pupils { animation: m-look 7s ease-in-out infinite; }
+.mascot .m-antenna { transform-origin: 50% 100%; animation: m-sway 2.2s ease-in-out infinite; }
+.mascot .m-arm-l { transform-origin: 100% 100%; }
+.mascot .m-arm-r { transform-origin: 0% 100%; }
+.mascot svg.m-boing { animation: m-boing .6s var(--spring) ; transform-origin: 50% 100%; }
+
+/* What shows in each mood (default = happy). */
+.mascot .m-brows, .mascot .m-closed, .mascot .m-sweat, .mascot .m-zzz, .mascot .m-confetti,
+.mascot .m-mouth-open, .mascot .m-mouth-wavy, .mascot .m-mouth-o { display: none; }
+
+.mascot:hover .m-arm-r, .mascot.m-wave .m-arm-r { animation: m-wave 1.1s ease-in-out infinite; }
+.mascot.m-wave .m-mouth-smile { display: none; }
+.mascot.m-wave .m-mouth-open { display: inline; }
+
+.mascot.m-celebrate .m-body { animation: m-jump 1s ease-in-out infinite; }
+.mascot.m-celebrate .m-shadow { animation: m-shadow 1s ease-in-out infinite; }
+.mascot.m-celebrate .m-arm-l { animation: m-arms-up 1s ease-in-out infinite; }
+.mascot.m-celebrate .m-arm-r { animation: m-arms-up-r 1s ease-in-out infinite; }
+.mascot.m-celebrate .m-mouth-smile { display: none; }
+.mascot.m-celebrate .m-mouth-open, .mascot.m-celebrate .m-confetti { display: inline; }
+.mascot.m-celebrate .m-confetti > * { animation: m-confetti 1.4s ease-out infinite; }
+.mascot.m-celebrate .m-confetti > :nth-child(2n) { animation-delay: .35s; }
+.mascot.m-celebrate .m-confetti > :nth-child(3n) { animation-delay: .7s; }
+
+.mascot.m-worried .m-body { animation: m-shake 1.6s ease-in-out infinite; }
+.mascot.m-worried .m-mouth-smile { display: none; }
+.mascot.m-worried .m-mouth-wavy, .mascot.m-worried .m-brows, .mascot.m-worried .m-sweat { display: inline; }
+.mascot.m-worried .m-sweat { animation: m-sweat 1.8s ease-in infinite; }
+
+.mascot.m-sleepy .m-body { animation: m-breathe 3.4s ease-in-out infinite; }
+.mascot.m-sleepy .m-eyes, .mascot.m-sleepy .m-mouth-smile { display: none; }
+.mascot.m-sleepy .m-closed, .mascot.m-sleepy .m-mouth-o, .mascot.m-sleepy .m-zzz { display: inline; }
+.mascot.m-sleepy .m-zzz > * { animation: m-zzz 2.4s ease-out infinite; }
+.mascot.m-sleepy .m-zzz > :nth-child(2) { animation-delay: 1.2s; }
+
+/* Speech bubble. */
+.m-say { position: relative; background: var(--card); border: 2px solid #8A3E2D; color: var(--ink); font-weight: 700; font-size: 13px; line-height: 1.35; padding: 8px 12px; border-radius: 16px; max-width: 220px; box-shadow: 3px 3px 0 rgba(138,62,45,.18); animation: m-say .5s var(--spring) .7s backwards; }
+.m-say::after { content: ''; position: absolute; right: -8px; top: 50%; width: 12px; height: 12px; background: var(--card); border-right: 2px solid #8A3E2D; border-top: 2px solid #8A3E2D; transform: translateY(-50%) rotate(45deg); }
+
+/* Placements. */
+.side-mascot { display: flex; justify-content: center; margin: 14px 0 4px; }
+.empty .mascot-wrap { display: flex; justify-content: center; margin-bottom: 8px; }
+.login-stack { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 360px; }
+@media (max-width: 768px) {
+  .hero .mascot-wrap { width: 100%; justify-content: flex-end; }
+  .m-say { font-size: 12px; max-width: 180px; }
+}
 
 /* Respect "reduce motion" on phones and computers. */
 @media (prefers-reduced-motion: reduce) {
