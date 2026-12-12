@@ -46,7 +46,12 @@ export const m = (r: Rec, k: string) => {
 }
 
 // Format a number as Malaysian Ringgit for display.
-export const rm = (n: number) => 'RM ' + Number(n || 0).toLocaleString('en-MY')
+export const rm = (n: number) => {
+  const v = Number(n || 0)
+  // Whole ringgit stay clean (RM 5,000); anything with sen always shows 2 decimals (RM 881.70).
+  const d = Number.isInteger(v) ? 0 : 2
+  return 'RM ' + v.toLocaleString('en-MY', { minimumFractionDigits: d, maximumFractionDigits: d })
+}
 
 // Today as YYYY-MM-DD (for due-date comparisons + seeds).
 export const todayISO = () => new Date().toISOString().slice(0, 10)
