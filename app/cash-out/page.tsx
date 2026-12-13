@@ -20,6 +20,9 @@ export default async function CashOut() {
     .reduce((s, r) => s + Number(r.amount || 0), 0)
   // How many the robot filed for you without asking (the autopilot count).
   const autoFiled = rows.filter(r => r.meta?.auto_filed).length
+  // Hartalega work receipts not yet reimbursed (Money Agent rule 7).
+  const workOpen = rows.filter(r => r.meta?.scope === 'work' && r.meta?.claim_status !== 'reimbursed')
+  const workOpenRM = workOpen.reduce((s, r) => s + Number(r.amount || 0), 0)
 
   // Newest spend first (most recent due_date at the top).
   const sorted = [...rows].sort((a, b) => (b.due_date || '').localeCompare(a.due_date || ''))
@@ -33,6 +36,7 @@ export default async function CashOut() {
         <Stat label="Total out" value={rm(total)} />
         <Stat label="This month" value={rm(thisMonth)} />
         <Stat label="🤖 Auto-filed" value={autoFiled} />
+        <Stat label="💼 Work, not yet reimbursed" value={rm(workOpenRM)} />
       </div>
 
       {all.length === 0 ? (
@@ -57,6 +61,12 @@ export default async function CashOut() {
                   {r.title}
                   {r.meta?.auto_filed ? (
                     <span className="pill filed" style={{ marginLeft: 8 }}>🤖 auto-filed</span>
+                  ) : null}
+                  {r.meta?.scope ? (
+                    <span className={`pill scope-${r.meta.scope}`} style={{ marginLeft: 6 }}>
+                      {r.meta.scope === 'work' ? '💼 Work' : '🏠 Personal'}
+                      {r.meta.claim_status ? ` · ${r.meta.claim_status}` : ''}
+                    </span>
                   ) : null}
                 </td>
                 <td data-label="Category">{m(r, 'category')}</td>

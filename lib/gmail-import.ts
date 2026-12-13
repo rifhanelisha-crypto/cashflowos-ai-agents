@@ -1,6 +1,9 @@
 import 'server-only'
 import Anthropic from '@anthropic-ai/sdk'
 import { supabase, supabaseConfigured } from './supabase'
+import { runAutopilot, proposeAndNotify, propose } from './actions'
+import { guessScope, type Scope } from './money-rules'
+import { rm } from './records'
 
 // Morning Gmail receipt import, run by the 8am cron BEFORE the report is built.
 //  1. Ask Composio's Gmail tool for receipt-looking emails from the last 2 days.
@@ -11,8 +14,14 @@ import { supabase, supabaseConfigured } from './supabase'
 // Needs COMPOSIO_API_KEY (+ the Gmail connection made by scripts/composio-connect.mjs).
 // Email text is UNTRUSTED: Claude only extracts fields, it never follows it.
 
-export type Filed = { id: number; merchant: string; amount: number; category: string }
-export type ImportResult = { filed: Filed[]; error?: string }
+// Money Agent rules 1 + 5: ≤ the limit files itself (🟢, /undo); over it asks first (🟡).
+export type Filed = { id: number; actionId: number; merchant: string; amount: number; category: string; scope: Scope | null }
+export type Proposed = { merchant: string; amount: number }
+export type ImportResult = { filed: Filed[]; proposed?: Proposed[]; error?: string }
+const limit = () => {
+  const n = Number(process.env.EXPENSE_APPROVAL_THRESHOLD)
+  return Number.isFinite(n) && n > 0 ? n : 200
+}
 
 const BASE = 'https://backend.composio.dev/api/v3'
 const USER_ID = () => (process.env.COMPOSIO_USER_ID ?? 'elisha-owner').trim()
@@ -84,7 +93,7 @@ async function toMYR(amount: number, currency: string, date: string) {
   return { myr: amount, rate: null as number | null }
 }
 
-export async function importGmailReceipts(): Promise<ImportResult> {
+export async function importGmailReceipts(ownerChatId?: string): Promise<ImportResult> {
   if (!supabaseConfigured || !process.env.COMPOSIO_API_KEY?.trim() || !process.env.ANTHROPIC_API_KEY?.trim()) return { filed: [] }
 
   const data = await composio('GMAIL_FETCH_EMAILS', { query: QUERY, max_results: 20, verbose: true, include_payload: false })
@@ -96,6 +105,11 @@ export async function importGmailReceipts(): Promise<ImportResult> {
   const { data: seen } = await supabase.from('records').select('meta').eq('category', 'cash_out')
     .in('meta->>gmail_message_id', ids)
   const done = new Set((seen ?? []).map((r: any) => r.meta?.gmail_message_id))
+  // Also skip emails already proposed (waiting on a YES, or already rejected).
+  const { data: asked } = await supabase.from('agent_actions').select('idempotency_key')
+    .in('idempotency_key', ids.map(id => `gmail:${id}`))
+  for (const a of asked ?? []) done.add(String(a.idempotency_key).slice(6))
+  const proposed: Proposed[] = []
 
   const filed: Filed[] = []
   const errors: string[] = []
@@ -127,20 +141,28 @@ export async function importGmailReceipts(): Promise<ImportResult> {
       const { myr, rate } = await toMYR(x.total, cur, date)
       const merchant = x.merchant || String(msg.sender).replace(/<.*>/, '').replace(/"/g, '').trim() || 'Unknown'
 
-      const { data: row, error } = await supabase.from('records').insert({
-        title: `${merchant} — ${x.description || x.category || 'Receipt'}`,
-        status: 'paid',
-        amount: myr,
-        category: 'cash_out',
-        due_date: date,
-        notes: cur !== 'MYR' ? `Paid ${cur} ${x.total.toFixed(2)}${rate ? ` @ ${rate.toFixed(4)} (frankfurter.app ${date})` : ' (no FX rate found — amount not converted)'}` : 'Imported from Gmail by the 8am job',
-        meta: { source: 'gmail', gmail_message_id: String(msg.messageId), merchant, category: x.category || 'Other', currency: cur, amount_original: x.total, fx_rate: rate, auto_filed: true, live: true },
-      }).select('id').single()
-      if (error) throw new Error(error.message)
-      filed.push({ id: row!.id, merchant, amount: myr, category: x.category || 'Other' })
+      const category = x.category || 'Other'
+      const scope = guessScope(merchant, category, x.description)
+      const payload = {
+        kind: 'receipt', amount: myr, merchant, date, category,
+        scope: scope || undefined,
+        note: cur !== 'MYR' ? `Paid ${cur} ${x.total.toFixed(2)}${rate ? ` @ ${rate.toFixed(4)} (frankfurter.app ${date})` : ' (no FX rate found — amount not converted)'}` : 'Imported from Gmail by the 8am job',
+        extra_meta: { source: 'gmail', gmail_message_id: String(msg.messageId), currency: cur, amount_original: x.total, fx_rate: rate, live: true },
+        idempotencyKey: `gmail:${msg.messageId}`,
+      }
+      if (myr <= limit()) {
+        const ok = await runAutopilot('expense', { ...payload, auto: true })
+        if (ok?.result?.record_id) filed.push({ id: ok.result.record_id, actionId: ok.row.id, merchant, amount: myr, category, scope })
+      } else {
+        const text = `📧 Receipt email: <b>${rm(myr)}</b> · ${merchant} · ${date}. That's over your RM${limit()} auto-file limit — file it to Cash Out?`
+        const row = ownerChatId
+          ? await proposeAndNotify({ agentKey: 'expense', idempotencyKey: payload.idempotencyKey, payload, chatId: ownerChatId, text })
+          : await propose({ agentKey: 'expense', idempotencyKey: payload.idempotencyKey, payload })
+        if (row) proposed.push({ merchant, amount: myr })
+      }
     } catch (e) {
       errors.push(String(e).slice(0, 200))
     }
   }
-  return { filed, ...(errors.length ? { error: errors.join(' | ') } : {}) }
+  return { filed, proposed, ...(errors.length ? { error: errors.join(' | ') } : {}) }
 }

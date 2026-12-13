@@ -39,6 +39,24 @@ export const AGENTS: AgentMeta[] = [
     emoji: '🤖',
     autonomyNote: 'Read-only Q&A over your numbers on Telegram. Answers only — never acts on money.',
   },
+  {
+    key: 'add-subscription',
+    label: 'Subscription Spotter',
+    emoji: '🔁',
+    autonomyNote: '🟡 Daily: spots charges that repeat monthly and asks to add them to your subscription list.',
+  },
+  {
+    key: 'renewal-reminder',
+    label: 'Renewal Reminder',
+    emoji: '🔔',
+    autonomyNote: '🟢 Daily: 3 days before a listed subscription renews, adds a reminder task and pings you.',
+  },
+  {
+    key: 'mark-claimed',
+    label: 'Work Claims',
+    emoji: '💼',
+    autonomyNote: '🟡 On request: marks Hartalega work receipts claimed / reimbursed, after your YES.',
+  },
   // ---- Gallery placeholders (fill from agents/gallery/*.md; all DRAFT-only) ----
   {
     key: 'overdue-invoice',
@@ -138,6 +156,8 @@ async function fileReceipt(agentKey: string, payload: any): Promise<any> {
         auto_filed: !!payload?.auto,
         source: 'vault',
         sha256: payload?.sha256 || undefined,
+        scope: payload?.scope || undefined,          // 🏠 personal | 💼 work (rule 2)
+        ...(payload?.extra_meta || {}),              // e.g. Gmail id, currency, FX rate
       },
     })
     .select()
@@ -173,6 +193,7 @@ async function fileReceipt(agentKey: string, payload: any): Promise<any> {
     amount: isExpense ? amount : 0,
     category: label,
     vault_filed: vaultFiled,
+    scope: payload?.scope || null,
     filed_at: new Date().toISOString(),
   }
   await logRun(agentKey, 'ok', result)
@@ -240,6 +261,29 @@ async function writeRecord(agentKey: string, payload: any): Promise<any> {
   return result
 }
 
+// ---- patchMeta: tag or claim-status changes (rules 2 and 7) ----------------
+// Merges a few keys into meta on existing Cash Out rows, reading each row fresh at
+// execution time. It never changes an amount, never deletes. Its result carries NO
+// record_id on purpose, so /undo can't mistake it for a new row and post a reversal.
+async function patchMeta(agentKey: string, payload: any): Promise<any> {
+  if (!supabaseConfigured) throw new Error('Supabase not configured — cannot update this yet.')
+  const ids: number[] = (payload?.record_ids || []).map(Number).filter(Number.isFinite)
+  const patch = payload?.meta_patch && typeof payload.meta_patch === 'object' ? payload.meta_patch : null
+  if (!ids.length || !patch) throw new Error('nothing to update')
+  const { data: rows, error } = await supabase.from('records').select('id, title, meta, category').in('id', ids)
+  if (error) throw new Error(`could not read the records: ${error.message}`)
+  const titles: string[] = []
+  for (const r of rows ?? []) {
+    if (r.category !== 'cash_out') continue
+    const { error: upErr } = await supabase.from('records').update({ meta: { ...(r.meta || {}), ...patch } }).eq('id', r.id)
+    if (upErr) throw new Error(`could not update #${r.id}: ${upErr.message}`)
+    titles.push(r.title)
+  }
+  const result = { kind: 'meta_patched', updated: titles.length, titles, patch }
+  await logRun(agentKey, 'ok', result)
+  return result
+}
+
 // ---- draftOnly: the gallery agents ----------------------------------------
 // Produces a DRAFT the human reads and sends. There is deliberately no send here —
 // customer-facing messages are 🔴 NEVER-zone. Returns the draft; logs the run.
@@ -267,6 +311,11 @@ export const EXECUTORS: Record<string, Executor> = {
   'log-cash-in': (p) => writeRecord('log-cash-in', p),
   'mark-paid': (p) => writeRecord('mark-paid', p),
   'lead-status': (p) => writeRecord('lead-status', p),
+  // The Money Agent (lib/money-rules.ts).
+  'add-subscription': (p) => writeRecord('add-subscription', p),   // 🟡 rule 6
+  'renewal-reminder': (p) => writeRecord('renewal-reminder', p),   // 🟢 rule 3
+  'tag-expense': (p) => patchMeta('tag-expense', p),               // 🟢 rule 2
+  'mark-claimed': (p) => patchMeta('mark-claimed', p),             // 🟡 rule 7
   // The gallery agents — all DRAFT-only (a human sends).
   'overdue-invoice': (p) => draftOnly('overdue-invoice', p),
   'cold-lead': (p) => draftOnly('cold-lead', p),
@@ -291,6 +340,8 @@ export const EXECUTORS: Record<string, Executor> = {
 // ============================================================
 import type { Rec } from '@/lib/records'
 import { rm } from '@/lib/records'
+import { recurringCharges, niceDate } from '@/lib/morning-report'
+import { RENEWAL_WARN_DAYS } from '@/lib/money-rules'
 
 // `auto: true` = this one is 🟢 graduated (autopilot: run it, then just tell me).
 // Omitted/false = 🟡 ask first (the safe default every agent starts on).
@@ -338,4 +389,58 @@ const overdueInvoiceCheck: ScheduledCheck = {
       }),
 }
 
-export const SCHEDULED: ScheduledCheck[] = [overdueInvoiceCheck]
+// ---- The Money Agent's daily checks (lib/money-rules.ts) -------------------
+// Your subscription list = records with category 'subscription' (status active).
+const subscriptions = (rows: Rec[]) =>
+  rows.filter(r => r.category === 'subscription' && (r.status || '') === 'active' && Number(r.amount) > 0)
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+// 🟡 Rule 6: a charge that repeats monthly but isn't on your list → ask to add it.
+// The idempotency key is per merchant, so a NO is remembered and never re-asked.
+const newSubscriptionCheck: ScheduledCheck = {
+  key: 'add-subscription',
+  label: 'Subscription Spotter',
+  check: (rows, today) => {
+    const listed = subscriptions(rows).map(r => String(r.meta?.merchant || r.title))
+    return recurringCharges(rows, today)
+      .filter(c => !listed.some(n => same(n, c.name)))
+      .map(c => ({
+        idempotencyKey: `add-subscription:${c.name.toLowerCase()}`,
+        payload: {
+          op: 'insert', category: 'subscription', title: c.name, amount: c.amount, status: 'active',
+          meta: { merchant: c.name, cadence: 'monthly', last_paid: c.lastPaid },
+        },
+        text:
+          `🔁 Looks like a subscription: <b>${c.name}</b> ~${rm(c.amount)}/month (paid in ${c.months} months, next around ${niceDate(c.date)}).\n` +
+          `Add it to your subscription list, so I warn you ${RENEWAL_WARN_DAYS} days before it renews?`,
+      }))
+  },
+}
+
+// 🟢 Rule 3: a listed subscription renews within 3 days → add a reminder task, tell you.
+const renewalReminderCheck: ScheduledCheck = {
+  key: 'renewal-reminder',
+  label: 'Renewal Reminder',
+  check: (rows, today) => {
+    const charges = recurringCharges(rows, today)
+    return subscriptions(rows).flatMap(sub => {
+      const name = String(sub.meta?.merchant || sub.title)
+      const c = charges.find(x => same(x.name, name))
+      if (!c || c.days > RENEWAL_WARN_DAYS) return []
+      const key = `renewal-reminder:${name.toLowerCase()}:${c.date}`
+      return [{
+        idempotencyKey: key,
+        auto: true,
+        payload: {
+          op: 'insert', category: 'task', status: 'open', due_date: c.date,
+          title: `Renewal: ${name} ~${rm(c.amount)} on ${niceDate(c.date)}. Keep or cancel?`,
+          meta: { renewal_of: name },
+          idempotencyKey: key,
+        },
+        text: `🔔 <b>${name}</b> renews ${c.days === 0 ? 'today' : c.days === 1 ? 'tomorrow' : `in ${c.days} days`} (~${rm(c.amount)}, ${niceDate(c.date)}). I added a reminder to your Tasks. Not using it? Cancel it yourself before then; I can't cancel things for you.`,
+      }]
+    })
+  },
+}
+
+export const SCHEDULED: ScheduledCheck[] = [overdueInvoiceCheck, newSubscriptionCheck, renewalReminderCheck]

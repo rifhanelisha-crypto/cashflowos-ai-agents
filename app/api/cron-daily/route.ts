@@ -6,6 +6,8 @@ import { propose, proposeAndNotify, runAutopilot } from '@/lib/actions'
 import { SCHEDULED, type ProposalDraft } from '@/agents/registry'
 import { myDate, spendingPulse, billsComing, needsYou } from '@/lib/morning-report'
 import { importGmailReceipts, type ImportResult } from '@/lib/gmail-import'
+import { askScope } from '@/lib/bot-actions'
+import { SCOPE_LABEL } from '@/lib/money-rules'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // THE ONE daily cron (Vercel Hobby allows 2; we ship 1, reserve the other).
@@ -52,7 +54,7 @@ export async function GET(req: Request) {
   // ⓪ File yesterday's receipt emails first, so the report includes them.
   let imported: ImportResult | null = null
   if (!preview && process.env.COMPOSIO_API_KEY?.trim()) {
-    try { imported = await importGmailReceipts() } catch (e) { console.error('[CFO] gmail import failed:', e); imported = { filed: [], error: String(e) } }
+    try { imported = await importGmailReceipts(process.env.OWNER_CHAT_ID?.trim()) } catch (e) { console.error('[CFO] gmail import failed:', e); imported = { filed: [], error: String(e) } }
   }
 
   const rows = await getRecords()
@@ -87,6 +89,10 @@ export async function GET(req: Request) {
   const to = recipients()
   const sends = await Promise.allSettled(to.map((id) => sendMessage(id, message)))
   const sent = sends.filter((r) => r.status === 'fulfilled').length
+
+  // Rule 2 — Gmail receipts I couldn't tag: ask Personal / Work with 2 buttons.
+  const ownerId = process.env.OWNER_CHAT_ID?.trim()
+  if (ownerId) for (const f of imported?.filed ?? []) if (!f.scope) await askScope(ownerId, f.id, f.merchant, f.amount)
 
   // ③ SWEEP the scheduled agents — CREATE proposals only (they pass through ASK).
   const owner = process.env.OWNER_CHAT_ID?.trim()
@@ -147,10 +153,11 @@ export async function GET(req: Request) {
 function importLine(r: ImportResult | null): string {
   if (!r) return ''
   if (r.error && !r.filed.length) return '📥 <b>Receipts</b>\nCouldn\'t check Gmail this morning — I\'ll try again tomorrow.'
-  if (!r.filed.length) return '📥 <b>Receipts</b>\nNo new receipt emails since yesterday.'
-  return `📥 <b>Filed ${r.filed.length} new receipt${r.filed.length > 1 ? 's' : ''} from Gmail</b>\n` +
-    r.filed.map(f => `• ${f.merchant} <b>${rm(f.amount)}</b> (${f.category})`).join('\n') +
-    '\nThey\'re in your Cash Out tab.'
+  const asked = r.proposed?.length ? `\n🟡 ${r.proposed.length} over RM200 waiting on your ✅ (buttons in this chat).` : ''
+  if (!r.filed.length) return '📥 <b>Receipts</b>\nNo new receipt emails filed since yesterday.' + asked
+  return `📥 <b>Filed ${r.filed.length} new receipt${r.filed.length > 1 ? 's' : ''} from Gmail</b> 🟢\n` +
+    r.filed.map(f => `• ${f.merchant} <b>${rm(f.amount)}</b> (${f.category}${f.scope ? ` · ${SCOPE_LABEL[f.scope]}` : ''}) <code>/undo-${f.actionId}</code>`).join('\n') +
+    '\nThey\'re in your Cash Out tab.' + asked
 }
 
 // Eli's one-line pep talk — bounded cost; the report is UNTRUSTED data.

@@ -150,11 +150,15 @@ export function summarizeResult(result: any): string {
   }
   // V2 — the Jarvis action tools (writeRecord).
   if (result.kind === 'record_created') {
-    const noun = result.category === 'task' ? 'task' : result.category === 'lead' ? 'lead' : result.category === 'cash_in' ? 'income' : 'record'
+    const noun = result.category === 'task' ? 'task' : result.category === 'lead' ? 'lead' : result.category === 'cash_in' ? 'income' : result.category === 'subscription' ? 'subscription (I\'ll warn you 3 days before it renews)' : 'record'
     return `✅ Added ${noun}: ${result.title}${result.record_id ? ` (#${result.record_id})` : ''}`
   }
   if (result.kind === 'record_updated') {
     return `✅ Updated ${result.title} → ${result.status}${result.record_id ? ` (#${result.record_id})` : ''}`
+  }
+  if (result.kind === 'meta_patched') {
+    const what = result.patch?.claim_status ? `marked ${result.patch.claim_status}` : result.patch?.scope ? `tagged ${result.patch.scope}` : 'updated'
+    return `✅ ${result.updated} receipt${result.updated === 1 ? '' : 's'} ${what}`
   }
   return 'Done ✅'
 }

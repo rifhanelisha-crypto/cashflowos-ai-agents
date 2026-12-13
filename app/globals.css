@@ -558,3 +558,22 @@ code {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---- Money Agent rules (AI Employees tab) ---- */
+.rules-card { background: var(--card, #fff); border: 1px solid var(--line, #eadfd6); border-radius: 16px; padding: 18px; margin: 14px 0 22px; }
+.rules-h { font-size: 1.1rem; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.rules-h .cap { font-size: .8rem; font-weight: 400; margin: 0; }
+.rules-frame { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.rules-step { background: #fbf6f1; border-radius: 12px; padding: 10px 12px; }
+.rules-step-h { font-weight: 700; margin: 0 0 4px; color: #b5562f; }
+.rules-step ul { margin: 0; padding-left: 18px; font-size: .85rem; line-height: 1.45; }
+.rules-zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.rules-zone { border-radius: 12px; padding: 10px 12px; border: 2px solid; }
+.rules-zone.green { border-color: #7cc47f; background: #f1faf1; }
+.rules-zone.yellow { border-color: #e8c35a; background: #fffaeb; }
+.rules-zone.red { border-color: #e48a7f; background: #fff3f1; }
+.rules-zone-h { font-weight: 800; margin: 0; }
+.rules-zone-sub { font-size: .8rem; opacity: .75; margin: 2px 0 6px; }
+.rules-zone ol { margin: 0; padding-left: 22px; font-size: .88rem; line-height: 1.5; }
+.pill.scope-work { background: #e7efff; color: #2f4f9c; }
+.pill.scope-personal { background: #f3ece6; color: #7a5a45; }

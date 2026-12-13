@@ -3,6 +3,8 @@ import { randomUUID } from 'crypto'
 import type { Rec } from './records'
 import { rm } from './records'
 import { runAutopilot, proposeAndNotify } from './actions'
+import { sendWithButtons } from './telegram'
+import { guessScope, scopeKeyboard, SCOPE_LABEL, type Scope } from './money-rules'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // The Jarvis bot's WRITE hands (V2). Where lib/bot-tools.ts only READS, these
@@ -120,6 +122,42 @@ export const BOT_ACTION_TOOLS = [
   },
 ]
 
+// The Money Agent's two chat tools (lib/money-rules.ts, rules 2 and 7).
+BOT_ACTION_TOOLS.push(
+  {
+    name: 'tag_expense',
+    description:
+      'Tag an existing Cash Out expense as personal or Hartalega work, and optionally fix its category. ' +
+      'Small and reversible, so it just does it (🟢). Use for "the KLIA Ekspres one is work", ' +
+      '"tag the spa as personal".',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        expense: { type: 'string', description: 'Merchant or title words to find the expense.' },
+        scope: { type: 'string', enum: ['personal', 'work'], description: 'Personal or Hartalega work.' },
+        category: { type: 'string', description: 'Optional new category (Meals, Transport, Software…).' },
+      },
+      required: ['expense', 'scope'],
+    },
+  } as any,
+  {
+    name: 'mark_claimed',
+    description:
+      'Mark Hartalega WORK receipts as claimed (submitted to Hartalega) or reimbursed (money received). ' +
+      'Changes money records, so it only PROPOSES (🟡 Approve buttons). Give a merchant to pick one, ' +
+      'or "all" for every work receipt not yet at that status. Use for "mark my work receipts claimed", ' +
+      '"KLIA Ekspres was reimbursed".',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        which: { type: 'string', description: 'Merchant/title words, or "all".' },
+        status: { type: 'string', enum: ['claimed', 'reimbursed'] },
+      },
+      required: ['which', 'status'],
+    },
+  } as any,
+)
+
 export const ACTION_TOOL_NAMES = new Set(BOT_ACTION_TOOLS.map(t => t.name))
 
 export type BotActionCtx = { chatId: number; thresholdRM: number; rows: Rec[] }
@@ -155,11 +193,14 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
         note: 'Logged via Jarvis (typed, no photo)',
         idempotencyKey: randomUUID(),
       }
+      const scope = guessScope(merchant, input?.category)
       if (amount <= thresholdRM) {
-        const done = await runAutopilot('expense', { ...payload, auto: true })
+        const done = await runAutopilot('expense', { ...payload, scope: scope || undefined, auto: true })
         if (!done) return JSON.stringify({ status: 'noop', message: 'That looked already handled — nothing double-filed.' })
+        if (!scope && done.result.record_id) await askScope(chatId, done.result.record_id, merchant, amount)
         return JSON.stringify({
           status: 'filed', zone: 'green', record_id: done.row.id,
+          tag: scope ? SCOPE_LABEL[scope] : 'not sure — Personal/Work buttons sent',
           filed: `${rm(done.result.amount)} · ${done.result.category || 'expense'}${merchant ? ' · ' + merchant : ''}`,
           undo: `/undo-${done.row.id}`,
           tell_user: 'Filed automatically because it is at/under the auto-file limit. Offer the /undo id.',
@@ -280,9 +321,63 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
       )
     }
 
+    // ---- 🟢 tag_expense — rule 2: tag Personal/Work (+ category). ----
+    if (name === 'tag_expense') {
+      const scope = input?.scope === 'work' ? 'work' : input?.scope === 'personal' ? 'personal' : null
+      if (!scope) return JSON.stringify({ status: 'error', message: 'Personal or work?' })
+      const matches = matchRows(rows, 'cash_out', String(input?.expense || ''))
+      if (matches.length === 0) return JSON.stringify({ status: 'not_found', message: `No expense matching "${input?.expense}".` })
+      if (matches.length > 3) {
+        return JSON.stringify({ status: 'ambiguous', message: 'Which one?', candidates: matches.slice(0, 5).map(r => ({ id: r.id, title: r.title, date: r.due_date, amount: rm(r.amount) })) })
+      }
+      const patch: Record<string, any> = { scope }
+      if (input?.category) patch.category = String(input.category)
+      const done = await runAutopilot('tag-expense', { record_ids: matches.map(r => r.id), meta_patch: patch, idempotencyKey: randomUUID() })
+      if (!done) return JSON.stringify({ status: 'error', message: 'Could not tag it — try again.' })
+      return JSON.stringify({
+        status: 'tagged', zone: 'green', tagged: matches.map(r => r.title), as: SCOPE_LABEL[scope],
+        tell_user: 'Tagged (autopilot). To change it, they can just tell you again — no /undo needed.',
+      })
+    }
+
+    // ---- 🟡 mark_claimed — rule 7: claim status on WORK receipts, ask first. ----
+    if (name === 'mark_claimed') {
+      const status = input?.status === 'reimbursed' ? 'reimbursed' : 'claimed'
+      const which = String(input?.which || '').trim()
+      const work = rows.filter(r => r.category === 'cash_out' && r.meta?.scope === 'work' && r.meta?.claim_status !== status)
+      const picked = /^all$/i.test(which) ? work : work.filter(r => `${r.title} ${r.meta?.merchant || ''}`.toLowerCase().includes(which.toLowerCase()))
+      if (picked.length === 0) {
+        return JSON.stringify({ status: 'not_found', message: `No work receipts${/^all$/i.test(which) ? '' : ` matching "${which}"`} waiting to be marked ${status}. Only receipts tagged 💼 Work count — tag one first with tag_expense.` })
+      }
+      const totalRM = picked.reduce((s, r) => s + Number(r.amount || 0), 0)
+      const list = picked.slice(0, 8).map(r => `• ${r.title} ${rm(r.amount)}`).join('\n') + (picked.length > 8 ? `\n…and ${picked.length - 8} more` : '')
+      const row = await proposeAndNotify({
+        agentKey: 'mark-claimed',
+        idempotencyKey: randomUUID(),
+        payload: { record_ids: picked.map(r => r.id), meta_patch: { claim_status: status }, amount: totalRM, merchant: `${picked.length} work receipt${picked.length > 1 ? 's' : ''} → ${status}` },
+        chatId,
+        text: `💼 Mark <b>${picked.length}</b> work receipt${picked.length > 1 ? 's' : ''} (<b>${rm(totalRM)}</b>) as <b>${status}</b>?\n${list}`,
+      })
+      return JSON.stringify(
+        row
+          ? { status: 'proposed', zone: 'yellow', sent_buttons: true, tell_user: `Proposed marking ${picked.length} work receipts ${status} — tell them to tap ✅ above.` }
+          : { status: 'noop', message: 'Already proposed.' },
+      )
+    }
+
     return JSON.stringify({ status: 'error', message: `unknown action "${name}"` })
   } catch (e: any) {
     console.error('[CFO] bot action failed:', e)
     return JSON.stringify({ status: 'error', message: 'that action failed — try again or do it in the app' })
   }
 }
+
+// Rule 2: when the robot can't tell Personal from Work, it asks with 2 buttons.
+export async function askScope(chatId: number | string, recordId: number, merchant: string, amount: number): Promise<void> {
+  await sendWithButtons(
+    chatId,
+    `🤔 Is <b>${merchant || 'this'}</b> (${rm(amount)}) personal or Hartalega work?`,
+    scopeKeyboard(recordId),
+  )
+}
+export type { Scope }

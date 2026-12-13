@@ -74,32 +74,41 @@ export function spendingPulse(rows: Rec[], today: string): string {
 
 // 🔔 Recurring bills due in the next 7 days, learnt from receipts: any merchant
 // paid in 2+ different months is treated as monthly; next date = last + 1 month.
-export function billsComing(rows: Rec[], today: string): string {
+export type Recurring = { name: string; date: string; amount: number; days: number; months: number; lastPaid: string }
+const NOT_A_SUBSCRIPTION = /foodpanda|nando|grab ?food|mcdonald|kfc/i
+
+// Every merchant paid in 2+ different months, with its next expected date.
+export function recurringCharges(rows: Rec[], today: string): Recurring[] {
   const byMerchant = new Map<string, Rec[]>()
   for (const r of out(rows)) {
     const k = merchant(r)
     byMerchant.set(k, [...(byMerchant.get(k) ?? []), r])
   }
-  const due: { name: string; date: string; amount: number; days: number }[] = []
-  for (const [name, list] of byMerchant) {
-    const months = new Set(list.map(r => r.due_date!.slice(0, 7)))
+  const list: Recurring[] = []
+  for (const [name, rs] of byMerchant) {
+    if (NOT_A_SUBSCRIPTION.test(name)) continue
+    const months = new Set(rs.map(r => r.due_date!.slice(0, 7)))
     if (months.size < 2) continue
     // Use the most common amount (ignores one-off top-ups), latest date.
-    const sorted = [...list].sort((a, b) => b.due_date!.localeCompare(a.due_date!))
+    const sorted = [...rs].sort((a, b) => b.due_date!.localeCompare(a.due_date!))
     const counts = new Map<number, number>()
-    for (const r of list) counts.set(Number(r.amount), (counts.get(Number(r.amount)) ?? 0) + 1)
+    for (const r of rs) counts.set(Number(r.amount), (counts.get(Number(r.amount)) ?? 0) + 1)
     const typical = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0]
     const lastRegular = sorted.find(r => Math.abs(Number(r.amount) - typical) / typical < 0.15) ?? sorted[0]
     let next = addMonths(lastRegular.due_date!, 1)
     while (next < today) next = addMonths(next, 1)
-    const days = daysBetween(today, next)
-    if (days <= 7) due.push({ name, date: next, amount: typical, days })
+    list.push({ name, date: next, amount: typical, days: daysBetween(today, next), months: months.size, lastPaid: sorted[0].due_date! })
   }
-  // Ignore merchants that are clearly not subscriptions (food delivery, restaurants).
-  const bills = due.filter(b => !/foodpanda|nando|grab ?food|mcdonald|kfc/i.test(b.name)).sort((a, b) => a.days - b.days)
+  return list.sort((a, b) => a.days - b.days)
+}
+
+export const niceDate = (iso: string) => nice(iso)
+
+export function billsComing(rows: Rec[], today: string): string {
+  const bills = recurringCharges(rows, today).filter(b => b.days <= 7)
   if (!bills.length) return '🔔 <b>Bills coming up</b>\nNothing due in the next 7 days ✓'
   return '🔔 <b>Bills coming up</b>\n' + bills.map(b =>
-    `• ${b.name} ~<b>${rm(b.amount)}</b> — ${b.days === 0 ? '<b>today</b>' : b.days === 1 ? 'tomorrow' : `in ${b.days} days`} (${nice(b.date)})`,
+    `• ${b.days <= 3 ? '⚠️ ' : ''}${b.name} ~<b>${rm(b.amount)}</b> — ${b.days === 0 ? '<b>today</b>' : b.days === 1 ? 'tomorrow' : `in ${b.days} days`} (${nice(b.date)})`,
   ).join('\n')
 }
 
