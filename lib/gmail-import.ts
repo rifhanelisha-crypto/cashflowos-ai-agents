@@ -30,7 +30,7 @@ const QUERY =
   'newer_than:2d -category:promotions -category:social ' +
   '(receipt OR invoice OR "tax invoice" OR "e-invoice" OR "order receipt" OR "payment receipt" OR "payment received" OR resit OR invois OR e-ticket)'
 
-async function composio(tool: string, args: Record<string, unknown>) {
+export async function composio(tool: string, args: Record<string, unknown>) {
   const res = await fetch(`${BASE}/tools/execute/${tool}`, {
     method: 'POST',
     headers: { 'x-api-key': process.env.COMPOSIO_API_KEY!.trim(), 'Content-Type': 'application/json' },

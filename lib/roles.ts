@@ -17,18 +17,18 @@ export const ROLE_HINT: Record<Role, string> = {
   owner: 'Everything, including Admin',
   manager: 'Everything except Admin · can approve money',
   accounts: 'Dashboard, Cash In, Cash Out, Inventory, Vault',
-  staff: 'Leads, Customers, Content, Tasks',
-  viewer: 'Leads, Customers, Content, Tasks, AI Employees · look only',
+  staff: 'Latex form, Leads, Customers, Content, Tasks',
+  viewer: 'Latex, Leads, Customers, Content, Tasks, AI Employees · look only',
 }
 
-const ALL_TABS = ['/', '/cash-in', '/cash-out', '/inventory', '/leads', '/customers', '/content', '/tasks', '/approvals', '/employees', '/vault']
+const ALL_TABS = ['/', '/cash-in', '/cash-out', '/inventory', '/latex', '/leads', '/customers', '/content', '/tasks', '/approvals', '/employees', '/vault']
 
 export const ROLE_TABS: Record<Role, string[]> = {
   owner: [...ALL_TABS, '/admin'],
   manager: ALL_TABS,
   accounts: ['/', '/cash-in', '/cash-out', '/inventory', '/vault'],
-  staff: ['/leads', '/customers', '/content', '/tasks'],
-  viewer: ['/leads', '/customers', '/content', '/tasks', '/employees'],
+  staff: ['/latex', '/leads', '/customers', '/content', '/tasks'],
+  viewer: ['/latex', '/leads', '/customers', '/content', '/tasks', '/employees'],
 }
 
 // The tab a path belongs to: "/admin/x" → "/admin", "/" stays "/".

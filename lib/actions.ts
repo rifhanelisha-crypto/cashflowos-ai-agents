@@ -160,6 +160,10 @@ export function summarizeResult(result: any): string {
     const what = result.patch?.claim_status ? `marked ${result.patch.claim_status}` : result.patch?.scope ? `tagged ${result.patch.scope}` : 'updated'
     return `✅ ${result.updated} receipt${result.updated === 1 ? '' : 's'} ${what}`
   }
+  const kg = (n: number) => `${Math.round(Number(n) || 0).toLocaleString('en-MY')} kg`
+  if (result.kind === 'latex_logged') return `🧪 Saved ${kg(result.kg)} latex for ${result.date}`
+  if (result.kind === 'latex_edited') return `🧪 Changed ${result.date}: ${kg(result.from)} → ${kg(result.kg)}`
+  if (result.kind === 'latex_report') return `🧪 Filed the CPD report for ${result.date}: ${kg(result.kg)} used${result.replaced ? ` (replaced ${result.replaced} form entr${result.replaced === 1 ? 'y' : 'ies'})` : ''}`
   return 'Done ✅'
 }
 

@@ -17,6 +17,7 @@ export const NAV_GROUPS: { label: string; tabs: { href: string; label: string }[
   ] },
   { label: 'Stock', tabs: [
     { href: '/inventory', label: 'Inventory' },
+    { href: '/latex', label: 'Latex Usage' },
   ] },
   { label: 'Pipeline', tabs: [
     { href: '/leads', label: 'Leads' },

@@ -577,3 +577,14 @@ code {
 .rules-zone ol { margin: 0; padding-left: 22px; font-size: .88rem; line-height: 1.5; }
 .pill.scope-work { background: #e7efff; color: #2f4f9c; }
 .pill.scope-personal { background: #f3ece6; color: #7a5a45; }
+
+/* ---- Latex Usage tab ---- */
+.latex-card { margin: 14px 0 18px; }
+.latex-form { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 10px; align-items: end; margin-top: 10px; }
+.latex-form label { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2, #6b5d52); font-weight: 600; }
+.latex-form .login-input { padding: 10px 12px; font-size: 14px; }
+.latex-form .wide { grid-column: 1 / -1; }
+.latex-bar { height: 6px; border-radius: 99px; background: var(--line, #eadfd6); margin-top: 6px; overflow: hidden; min-width: 80px; }
+.latex-bar span { display: block; height: 100%; border-radius: 99px; background: var(--clay, #b5562f); transform-origin: left; animation: el-grow-x .7s cubic-bezier(.34,1.56,.64,1) backwards; }
+.latex-bar span.odd { background: #d9822b; }
+@media (max-width: 760px) { .latex-form { grid-template-columns: 1fr 1fr; } .latex-form .btn { grid-column: 1 / -1; } }

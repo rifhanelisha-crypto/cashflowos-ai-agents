@@ -5,6 +5,7 @@ import { rm } from './records'
 import { runAutopilot, proposeAndNotify } from './actions'
 import { sendWithButtons } from './telegram'
 import { guessScope, scopeKeyboard, SCOPE_LABEL, type Scope } from './money-rules'
+import { logLatexUsage, editLatexEntry, latexEveningText } from './latex'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // The Jarvis bot's WRITE hands (V2). Where lib/bot-tools.ts only READS, these
@@ -155,6 +156,44 @@ BOT_ACTION_TOOLS.push(
       },
       required: ['which', 'status'],
     },
+  } as any,
+
+  {
+    name: 'log_latex_usage',
+    description:
+      'Latex Usage agent (Hartalega P6-CPD): save the TOTAL kg of latex used on a day. 🟢 saves straight away ' +
+      '(offers /undo); 🟡 if the day goes over 2× the 14-day average it sends Approve buttons instead. ' +
+      'Use for "used 48,000 kg latex today shift A line 64". Never guess the kg; ask if it is missing.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        kg: { type: 'number', description: 'Total kg of latex used.' },
+        date: { type: 'string', description: 'YYYY-MM-DD (Malaysia date). Omit for today.' },
+        shift: { type: 'string', enum: ['A', 'B'] },
+        line: { type: 'string', description: 'Production line / machine, e.g. 64.' },
+        remarks: { type: 'string' },
+      },
+      required: ['kg'],
+    },
+  } as any,
+  {
+    name: 'change_latex_usage',
+    description:
+      'Change the kg of an existing latex form entry. Today\'s entry changes straight away (🟢); a past day ' +
+      'needs the owner\'s ✅ (🟡 buttons). Use for "change 12 Dec latex to 50,000 kg". Cannot delete.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        date: { type: 'string', description: 'YYYY-MM-DD of the entry.' },
+        kg: { type: 'number', description: 'The corrected total kg.' },
+      },
+      required: ['date', 'kg'],
+    },
+  } as any,
+  {
+    name: 'latex_summary',
+    description: 'Read-only: latex used today vs the 14-day average, stock left and days of cover. Use for "how much latex today?", "latex stock?".',
+    input_schema: { type: 'object' as const, properties: {} },
   } as any,
 )
 
@@ -363,6 +402,21 @@ export async function runBotAction(name: string, input: any, ctx: BotActionCtx):
           ? { status: 'proposed', zone: 'yellow', sent_buttons: true, tell_user: `Proposed marking ${picked.length} work receipts ${status} — tell them to tap ✅ above.` }
           : { status: 'noop', message: 'Already proposed.' },
       )
+    }
+
+    // ---- 🧪 Latex Usage agent (lib/latex-rules.ts) ----
+    if (name === 'log_latex_usage') {
+      const out = await logLatexUsage({ kg: Number(input?.kg), date: input?.date, shift: input?.shift, line: input?.line, remarks: input?.remarks, enteredBy: 'Owner (Telegram)', source: 'telegram' })
+      return JSON.stringify(out.ok
+        ? { status: out.zone === 'yellow' ? 'proposed' : 'done', zone: out.zone, tell_user: out.message + (out.zone === 'green' && out.actionId ? ` Undo: /undo-${out.actionId}` : out.zone === 'yellow' ? ' Tap ✅ above.' : '') }
+        : { status: 'error', message: out.message })
+    }
+    if (name === 'change_latex_usage') {
+      const out = await editLatexEntry({ date: String(input?.date || ''), kg: Number(input?.kg), by: 'Owner (Telegram)', chatId: String(chatId) })
+      return JSON.stringify(out.ok ? { status: out.zone === 'yellow' ? 'proposed' : 'done', tell_user: out.message } : { status: 'error', message: out.message })
+    }
+    if (name === 'latex_summary') {
+      return JSON.stringify({ status: 'ok', summary_html: await latexEveningText() })
     }
 
     return JSON.stringify({ status: 'error', message: `unknown action "${name}"` })

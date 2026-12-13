@@ -57,6 +57,12 @@ export const AGENTS: AgentMeta[] = [
     emoji: '💼',
     autonomyNote: '🟡 On request: marks Hartalega work receipts claimed / reimbursed, after your YES.',
   },
+  {
+    key: 'latex-log',
+    label: 'Latex Usage',
+    emoji: '🧪',
+    autonomyNote: '🟢 Saves daily latex usage (form, Telegram or the CPD report) and pings you at 6pm. 🟡 Asks before an odd day (over 2× average) or changing a past day.',
+  },
   // ---- Gallery placeholders (fill from agents/gallery/*.md; all DRAFT-only) ----
   {
     key: 'overdue-invoice',
@@ -116,6 +122,7 @@ export const AGENTS: AgentMeta[] = [
 // ------------------------------------------------------------
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { logRun } from '@/lib/runs'
+import { latexLog, latexEdit, latexReport } from '@/lib/latex-exec'
 
 export type Executor = (payload: any) => Promise<any>
 
@@ -316,6 +323,10 @@ export const EXECUTORS: Record<string, Executor> = {
   'renewal-reminder': (p) => writeRecord('renewal-reminder', p),   // 🟢 rule 3
   'tag-expense': (p) => patchMeta('tag-expense', p),               // 🟢 rule 2
   'mark-claimed': (p) => patchMeta('mark-claimed', p),             // 🟡 rule 7
+  // The Latex Usage agent (lib/latex-rules.ts).
+  'latex-log': (p) => latexLog('latex-log', p),         // 🟢 rule 1 · 🟡 rule 5 when odd
+  'latex-edit': (p) => latexEdit('latex-edit', p),      // 🟡 rule 6 (🟢 for today's own entry)
+  'latex-report': (p) => latexReport('latex-report', p), // 🟢 rule 1 · 🟡 rule 7 when it disagrees
   // The gallery agents — all DRAFT-only (a human sends).
   'overdue-invoice': (p) => draftOnly('overdue-invoice', p),
   'cold-lead': (p) => draftOnly('cold-lead', p),
