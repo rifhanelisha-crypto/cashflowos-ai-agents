@@ -8,6 +8,7 @@ import { canEdit } from '@/lib/roles'
 import { loadLatex, kgFmt, myToday } from '@/lib/latex'
 import { LATEX_FRAMEWORK, LATEX_RULES, LATEX_TYPES, ODD_FACTOR, AVERAGE_DAYS } from '@/lib/latex-rules'
 import LatexForm from './LatexForm'
+import LatexChart from './LatexChart'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,6 +46,14 @@ export default async function Latex() {
             <Stat key={t} label={`📦 ${short(t)}`} value={kgFmt(stockByType[t])} />
           ))}
         </div>
+      )}
+
+      {days.some(d => Object.keys(d.byType).length) && (
+        <section className="panel latex-card">
+          <p className="panel-title">📊 Latex used per day, by type</p>
+          <LatexChart types={LATEX_TYPES} avg={avg}
+            days={[...days].filter(d => Object.keys(d.byType).length).slice(0, 31).reverse().map(d => ({ date: d.date, byType: d.byType, total: d.kg }))} />
+        </section>
       )}
 
       <p className="rowlabel">Daily usage</p>
