@@ -76,7 +76,7 @@ export default async function Latex() {
       )}
 
       <RulesPanel title="📜 Latex Usage agent rules" sub="Hartalega P6-CPD · type /latexrules in Telegram"
-        framework={LATEX_FRAMEWORK} rules={LATEX_RULES} />
+        framework={LATEX_FRAMEWORK} rules={LATEX_RULES} collapsed />
     </>
   )
 }

@@ -14,11 +14,11 @@ export default function RulesPanel(props: {
   sub: string
   framework: { when: string[]; lookAt: string[]; propose: string[]; askBefore: string[] }
   rules: { n: number; zone: Zone; action: string }[]
+  collapsed?: boolean
 }) {
   const { framework: f, rules } = props
-  return (
-    <section className="rules-card">
-      <h2 className="rules-h">{props.title} <span className="cap">{props.sub}</span></h2>
+  const body = (
+    <>
       <div className="rules-frame">
         {([['1. When', f.when], ['2. Look at', f.lookAt], ['3. Propose', f.propose], ['4. Ask before', f.askBefore]] as const).map(([h, items]) => (
           <div className="rules-step" key={h}>
@@ -38,6 +38,20 @@ export default function RulesPanel(props: {
           </div>
         ))}
       </div>
+    </>
+  )
+  if (props.collapsed) {
+    return (
+      <details className="rules-card rules-fold">
+        <summary className="rules-h">{props.title} <span className="cap">{props.sub} · tap to show</span></summary>
+        {body}
+      </details>
+    )
+  }
+  return (
+    <section className="rules-card">
+      <h2 className="rules-h">{props.title} <span className="cap">{props.sub}</span></h2>
+      {body}
     </section>
   )
 }
